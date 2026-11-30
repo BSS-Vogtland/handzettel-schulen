@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "./app/lib/adminAuth";
+import { hostedRanzenPath } from "./lib/ranzen/hosted-test";
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
 
 function isLoginOrLogoutPath(pathname: string) {
@@ -15,7 +16,8 @@ function isLoginOrLogoutPath(pathname: string) {
 }
 
 function createLoginRedirect(request: NextRequest) {
-  const loginUrl = new URL("/admin/login", request.url);
+  const isRanzen = request.nextUrl.pathname === "/admin/ranzen" || request.nextUrl.pathname.startsWith("/admin/ranzen/");
+  const loginUrl = new URL("/admin/login", isRanzen && process.env.RANZEN_APP_ORIGIN ? process.env.RANZEN_APP_ORIGIN : request.url);
   const targetPath = `${request.nextUrl.pathname}${request.nextUrl.search}`;
 
   loginUrl.searchParams.set("next", targetPath);
@@ -51,6 +53,12 @@ function createApiUnauthorizedResponse(pathname: string) {
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  if (process.env.RANZEN_HOSTED_TEST === "1") {
+    if (pathname === "/") return NextResponse.redirect(new URL("/ranzenmesse", request.url));
+    if (!hostedRanzenPath(pathname)) return new NextResponse("Diese Route ist in der Ranzen-Testumgebung nicht verfügbar.", { status: 404 });
+  }
+  if (pathname !== "/admin" && !pathname.startsWith("/admin/") &&
+      pathname !== "/api/admin" && !pathname.startsWith("/api/admin/")) return NextResponse.next();
 
   if (isLoginOrLogoutPath(pathname)) {
     return NextResponse.next();

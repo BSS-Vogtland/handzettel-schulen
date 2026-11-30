@@ -40,6 +40,9 @@ export default function AdminHomePage() {
               Vorbereitete Warenkörbe
             </Link>
 
+            <Link href="/admin/ranzen" className="inline-flex min-h-14 items-center rounded-2xl bg-[#102A43] px-5 py-3 font-black text-white">Ranzensortiment verwalten</Link>
+            <Link href="/ranzenmesse" className="inline-flex min-h-14 items-center rounded-2xl bg-[#B5282D] px-5 py-3 font-black text-white">Ranzenmesse öffnen</Link>
+
             <AdminLogoutButton />
           </div>
 

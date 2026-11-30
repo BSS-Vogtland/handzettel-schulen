@@ -45,3 +45,6 @@ next-env.d.ts
 
 *.backup-before-*
 supabase/.temp/
+
+# Isolated Ranzen preview (database, private login config, browser profile)
+/.ranzen-preview/

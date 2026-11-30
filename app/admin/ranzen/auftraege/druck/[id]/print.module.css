@@ -1,0 +1,75 @@
+.sheet {
+  width: min(100%, 210mm);
+  margin: 0 auto;
+  padding: 24px;
+  color: #151515;
+  background: white;
+  font: 11pt/1.35 Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.controls :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid #24405c;
+  border-radius: 8px;
+}
+
+.controls button {
+  color: white;
+  background: #24405c;
+  cursor: pointer;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #555;
+}
+
+.logo { display: grid; place-content: center; flex: 0 0 38mm; height: 18mm; overflow: hidden; }
+.logo img { width: 38mm; height: auto; max-width: none; }
+.header address { text-align: right; font-style: normal; }
+.sheet h1 { margin-top: 12px; font-size: 19pt; font-weight: 700; }
+.number { font-size: 27pt; font-weight: 700; }
+.reprint { font-size: 14pt; font-weight: 700; }
+.details { margin: 8px 0 14px; }
+.details p + p { margin-top: 5px; }
+
+.positions { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+.positions th, .positions td { padding: 5px 4px; text-align: left; vertical-align: top; }
+.positions thead { display: table-header-group; }
+.positions thead tr:last-child { border-block: 1px solid #555; }
+.positions .tableTitle { padding-left: 0; }
+.positions :is(td, th):first-child { white-space: nowrap; }
+.positions :is(td, th):nth-child(n + 3) { text-align: right; white-space: nowrap; }
+.item { border-top: 1px solid #888; }
+.content td { padding-block: 3px; }
+.content td:first-child { color: #444; }
+
+.summary { margin-top: 14px; padding-top: 8px; border-top: 2px solid #333; }
+.total { display: flex; justify-content: space-between; gap: 10px; font-size: 16pt; font-weight: 700; }
+.payment { margin-top: 5px; font-size: 12pt; font-weight: 700; }
+.cash { margin-top: 16px; }
+
+@media print {
+  @page { size: A4 portrait; margin: 13mm 12mm; }
+
+  :global(html):has(.sheet), :global(body):has(.sheet) { display: block; height: auto; min-height: 0; }
+  :global(body):has(.sheet) > :not(.sheet), .controls { display: none !important; }
+  .sheet { width: auto; margin: 0; padding: 0; }
+  .positions tr, .summary, .header, .details { break-inside: avoid; }
+}

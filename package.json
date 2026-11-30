@@ -6,9 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "ranzen:test": "node --experimental-transform-types --test tests/ranzen/domain.test.mjs tests/ranzen/database.test.mjs tests/ranzen/shop-regression.test.mjs tests/ranzen/order-domain.test.mjs tests/ranzen/orders-database.test.mjs",
+    "ranzen:e2e": "node scripts/ranzen-browser.mjs test",
+    "ranzen:build": "node scripts/ranzen-preview.mjs build",
+    "ranzen:start": "node scripts/ranzen-preview.mjs start",
+    "ranzen:browser:install": "node scripts/ranzen-browser.mjs install"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.5.16",
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@supabase/supabase-js": "^2.105.1",
     "dotenv": "^17.4.2",
@@ -21,9 +28,11 @@
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "sharp": "^0.34.5"
+    "sharp": "^0.34.5",
+    "zod": "4.4.3"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.0",

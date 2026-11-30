@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
+import { validateHostedRanzenTest } from "./lib/ranzen/hosted-test";
+
+validateHostedRanzenTest(process.env);
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["@electric-sql/pglite"],
   async redirects() {
     return [
       // Schulheft-Normalisierung
