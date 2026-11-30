@@ -125,4 +125,4 @@ Für den gehosteten Betrieb stehen die Anwendung der Migration, die Prüfung der
 
 ## Gehosteter Test
 
-Die Zuordnung der getrennten Staging-Datenbank, die gehosteten Migrationen und der Stand der HTTPS-Pruefung sind im [gehosteten Test](RANZENMESSE_GEHOSTETER_TEST.md) dokumentiert.
+Die getrennte Staging-Datenbank, die gehosteten Migrationen, die HTTPS-Adresse und die Abnahme mit vier Browserkontexten sind im [gehosteten Test](RANZENMESSE_GEHOSTETER_TEST.md) dokumentiert.

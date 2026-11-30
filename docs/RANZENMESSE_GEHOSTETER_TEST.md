@@ -27,12 +27,27 @@ Die Ranzenmigrationen benötigen keine Schulshop- oder Auth-Kundentabellen. Bild
 
 Nur dem Preview-Branch zuordnen: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` und `SUPABASE_SERVICE_ROLE_KEY` aus dem geprüften Staging-Projekt, einen separaten Test-Administratorzugang mit `ADMIN_USER`, `ADMIN_PASSWORD` und `ADMIN_SESSION_SECRET`, `RANZEN_HOSTED_TEST=1`, `RANZEN_MAIL_MODE=preview` und `RANZEN_MAIL_CRON_SECRET`. Vercel akzeptiert die branchspezifischen Variablen erst, nachdem der Git-Branch remote existiert. Der erste Build ohne diese Werte bricht mit der Staging-Konfigurationsmeldung ab.
 
-Die GitHub-CLI-Anmeldung meldete einen ungültigen gespeicherten Token. Die Vercel-CLI 54.20.0 war für das vorhandene Projekt angemeldet. Supabase CLI 3.4.0 konnte Schlüsseltypen des explizit angegebenen Staging-Projekts prüfen. Keine Schlüsselwerte werden protokolliert.
+Die GitHub-CLI-Anmeldung meldete einen ungültigen gespeicherten Token. Der vorhandene Git-Zugang konnte den Preview-Branch veröffentlichen. Vercel CLI 54.20.0 war für das vorhandene Projekt angemeldet. Supabase CLI 3.4.0 konnte die Schlüssel des explizit angegebenen Staging-Projekts abrufen und an Vercel übergeben. Schlüsselwerte wurden nicht protokolliert.
+
+## HTTPS und Anmeldung
+
+- [Auswahl](https://handzettel-schulen-git-preview-ranzenmesse-hosted-marius7.vercel.app/ranzenmesse)
+- [Ranzenverwaltung](https://handzettel-schulen-git-preview-ranzenmesse-hosted-marius7.vercel.app/admin/ranzen)
+- [Auftragsverwaltung](https://handzettel-schulen-git-preview-ranzenmesse-hosted-marius7.vercel.app/admin/ranzen/auftraege)
+- [Synthetischer Auftrag RZ-00000001](https://handzettel-schulen-git-preview-ranzenmesse-hosted-marius7.vercel.app/admin/ranzen/auftraege?id=636da2b8-43f1-4a85-8fc3-f895d1c9cfff)
+
+Auf jedem Tablet zuerst über Vercel Authentication mit einem Konto anmelden, das Zugang zu diesem Projekt hat. Danach folgt die Anwendung mit dem Testkonto `ranzenmesse-test`. Das Testpasswort liegt lokal in der ignorierten Datei `.ranzen-preview/hosted-test-login.json`. Für die automatisierten Browser wurde der bestehende plattformeigene Automationszugang genutzt. Die Anwendung verlangte in jedem Browserkontext weiterhin ihre reguläre Anmeldung.
+
+## Gehostete Abnahme
+
+Auf der ersten erfolgreichen Bereitstellung `handzettel-schulen-d854utp41-marius7.vercel.app` legten vier getrennte Chromium-Kontexte parallel die Aufträge RZ-00000001 bis RZ-00000004 an. Die getrennten Warenkörbe enthielten zwei bis fünf Sets und je eine Test-Sporttasche. Wiederholte Abschlussanfragen lieferten denselben Auftrag. Ein zweiter Browser öffnete RZ-00000001, sah Bestellschein und Nachdruck, bestätigte die Zahlung und die Messeausgabe eines Sets, stellte Set und Tasche bereit, prüfte beide Mailvorschauen und bestätigte die Abholung. Bei konkurrierenden Änderungen akzeptierte der Server genau eine und meldete die andere als veraltet. Eine neue Sitzung las den vollständigen Auftrag mit Historie erneut.
+
+Der Bild-Upload speicherte ein synthetisches Bild in Staging. Ein zweiter Browser lud es, und Chromium dekodierte es in allen vier Kontexten. Unangemeldete Auftrags-, Mail- und Katalogabrufe erhielten HTTP 401. Die Druckansicht leitete zur Anmeldung weiter. RLS ist für alle sechs Ranzen-Tabellen aktiv. Die Staging-Datenbank enthält synthetische Artikel und Aufträge. Historische Importentwürfe wurden dort nicht übernommen oder freigegeben. 18 lokale Ranzen-Tests, Typecheck, der lokale Produktionsbuild, der gehostete Preview-Build und Lint der Ranzen-Dateien bestanden.
 
 ## Mailjob und Folgeschritte
 
-`GET /api/cron/ranzen-mail` ist mit dem separaten Bearer-Schlüssel geschützt. Der Vorschaumodus speichert und zeigt Ereignisse ohne Versandversuch. Ein manueller Aufruf beweist nur Erreichbarkeit und Autorisierung, keine aktive Zeitplanung.
+`GET /api/cron/ranzen-mail` wurde unabhängig von einer geöffneten Auftragsseite aufgerufen. Ohne Bearer-Schlüssel antwortete der Server mit HTTP 401, berechtigt mit HTTP 200 und `mode: "preview"`. In diesem Modus entstehen direkt Vorschauereignisse und keine versandfähigen wartenden Einträge. Zwei Vorschauereignisse und null externe Versandversuche wurden geprüft.
 
-Vercel Cron läuft auf Produktionsbereitstellungen. Der Hobby-Tarif bietet tägliche Intervalle, Pro und Enterprise erlauben Intervalle bis zu einer Minute. Für eine spätere Staging-Prüfung kommt der Cron-Dienst des vorhandenen Supabase-Projekts mit einem HTTP-Aufruf und geschützter Ablage der Schlüssel infrage. Bei Vercel Deployment Protection braucht auch der Scheduler zulässigen Zugang zur Vorschau. Ein Tarifwechsel oder neuer Dienst ist dafür in diesem Durchlauf nicht eingerichtet. [Vercel Cron](https://vercel.com/docs/cron-jobs/usage-and-pricing) · [Supabase Cron](https://supabase.com/docs/guides/cron)
+Der vorhandene Vercel-Tarif ist Pro. Vercel Cron erlaubt dort Minutenintervalle für Produktionsbereitstellungen. Auf dieser Preview ist keine Zeitplanung aktiv. Für eine spätere Staging-Prüfung kommt der Cron-Dienst des vorhandenen Supabase-Projekts mit einem HTTP-Aufruf und geschützter Ablage des Job- und Automationsschlüssels infrage. Ein Tarifwechsel oder neuer Dienst wurde nicht eingerichtet. [Vercel Cron](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing) · [Supabase Cron](https://supabase.com/docs/guides/cron)
 
 Echter SMTP-Versand, Produktivübernahme, Katalogfreigabe und Prüfung auf vier physischen Tablets benötigen jeweils eine eigene Abnahme. Die historischen Importentwürfe dürfen in der Testdatenbank weder veröffentlicht noch mit Verkaufsfreigaben versehen werden.

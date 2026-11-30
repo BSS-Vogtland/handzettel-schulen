@@ -10,16 +10,26 @@ const origin = base.origin;
 const login = JSON.parse(await readFile(".ranzen-preview/hosted-test-login.json", "utf8"));
 const { cron } = JSON.parse(await readFile(".ranzen-preview/hosted-test-secrets.json", "utf8"));
 const proof = "tmp/ranzen-hosted-proof.json";
-const opts = { viewport: { width: 1180, height: 820 }, extraHTTPHeaders: process.env.RANZEN_VERCEL_BYPASS
-  ? { "x-vercel-protection-bypass": process.env.RANZEN_VERCEL_BYPASS } : {} };
+const opts = { viewport: { width: 1180, height: 820 } };
 const browser = await chromium.launch({ chromiumSandbox: true });
 const orders = "/api/ranzenmesse/orders";
 const mail = orders + "/mail";
 const adminCatalog = "/api/admin/ranzen/catalog";
 const orderPage = "/admin/ranzen/auftraege";
 
-async function openSession() {
+async function openContext() {
   const context = await browser.newContext(opts);
+  if (process.env.RANZEN_VERCEL_BYPASS) {
+    const response = await context.request.get(origin + "/admin/login", { maxRedirects: 0, headers: {
+      "x-vercel-protection-bypass": process.env.RANZEN_VERCEL_BYPASS,
+      "x-vercel-set-bypass-cookie": "true",
+    } });
+    expect([200, 302, 303, 307]).toContain(response.status());
+  }
+  return context;
+}
+async function openSession() {
+  const context = await openContext();
   const page = await context.newPage();
   await page.goto(origin + "/admin/login?next=/admin/ranzen");
   await page.getByRole("button", { name: "Nur notwendige", exact: true }).click({ timeout: 2500 }).catch(() => {});
@@ -40,7 +50,7 @@ const details = (page, id) => json(page, orders + "?id=" + id);
 const messages = (page, id) => json(page, mail + "?id=" + id);
 
 try {
-  const anon = await browser.newContext(opts);
+  const anon = await openContext();
   for (const path of [adminCatalog, orders, mail + "?id=" + randomUUID(), "/api/cron/ranzen-mail"]) {
     expect((await anon.request.get(origin + path)).status(), path).toBe(401);
   }
@@ -127,7 +137,7 @@ try {
       await second.getByRole("link", { name: title, exact: true }).click();
       await expect(second.getByRole("heading", { name: "Bestellschein Ranzenmesse" })).toBeVisible();
       await expect(second.getByText(order.number, { exact: true })).toBeVisible();
-      const visitor = await browser.newContext(opts);
+      const visitor = await openContext();
       const response = await visitor.request.get(second.url(), { maxRedirects: 0 });
       expect(response.status()).toBe(307);
       expect(response.headers().location).toContain("/admin/login");
