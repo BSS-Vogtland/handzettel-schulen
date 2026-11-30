@@ -52,4 +52,17 @@ Auf der zweiten Bereitstellung `handzettel-schulen-kafpzp0so-marius7.vercel.app`
 
 Der vorhandene Vercel-Tarif ist Pro. Vercel Cron erlaubt dort Minutenintervalle für Produktionsbereitstellungen. Auf dieser Preview ist keine Zeitplanung aktiv. Für eine spätere Staging-Prüfung sind die Erweiterungen `pg_cron`, `pg_net` und `supabase_vault` im vorhandenen Supabase-Projekt verfügbar. Damit kommt ein periodischer HTTP-Aufruf mit geschützter Ablage des Job- und Automationsschlüssels infrage. Ein Tarifwechsel oder neuer Dienst wurde nicht eingerichtet. [Vercel Cron](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing) · [Supabase Cron](https://supabase.com/docs/guides/cron)
 
-Echter SMTP-Versand, Produktivübernahme, Katalogfreigabe und Prüfung auf vier physischen Tablets benötigen jeweils eine eigene Abnahme. Die historischen Importentwürfe dürfen in der Testdatenbank weder veröffentlicht noch mit Verkaufsfreigaben versehen werden.
+## Gezielte SMTP-Abnahme am 30.11.2026
+
+[TEST-Auftrag RZ-00000005](https://handzettel-schulen-git-preview-ranzenmesse-hosted-marius7.vercel.app/admin/ranzen/auftraege?id=c4b46288-cce8-4df3-a06a-1e665b8719f8) wurde über die reguläre Abschlussmaske angelegt. Zubehör wurde als ausgegeben erfasst und das Set blieb abholbereit. Die Zahlung und die bewusste Abholbenachrichtigung erzeugten beide Mailereignisse über die regulären Verwaltungsaktionen. HTML und Text wurden geprüft. Nur das Set stand in der Abholmail.
+
+Der vorhandene SMTP-Transport verwendete `Handzettel-Schulen.de <kontakt@bss-vogtland.de>` als Absender und `kontakt@bss-vogtland.de` als Antwortadresse und einzigen SMTP-Empfänger. Beide Ereignisse kamen aus dem geschützten gehosteten Mailjob.
+
+| Ereignis-ID | Betreff | SMTP-Annahme, Berlin |
+| --- | --- | --- |
+| `8dc0746a-50d9-4b77-9049-cc7000db0e67` | [RANZENMESSE TEST] Deine Bestellbestätigung · RZ-00000005 | 30.11.2026, 16:20:51,698 |
+| `be155526-b19b-46fc-a124-aea5ecd9295c` | [RANZENMESSE TEST] Deine Ranzenbestellung liegt bereit · RZ-00000005 | 30.11.2026, 16:20:51,581 |
+
+Je Ereignis wurde genau ein SMTP-Versuch mit stabiler Message-ID gespeichert. Staging bewahrt die versendeten HTML- und Textfassungen, den Absender und die Zeitpunkte. Die anderen zwei Mailereignisse hatten null Versandversuche. Der Wiederholungsaufruf fand keine verfügbare Nachricht. Die Migration `20261130161557_ranzen_smtp_acceptance.sql` beschränkt die Übernahme auf explizit freigegebene Ereignis-IDs des benannten Auftrags und festen Empfängers. Die beiden temporären Freigaben wurden nach dem Test entfernt. Der Preview-Branch wird wieder mit `RANZEN_MAIL_MODE=preview` bereitgestellt.
+
+Die Annahme durch den SMTP-Server ist belegt. Die Empfangsprüfung im Postfach, Kundenversand, Produktivübernahme, Katalogfreigabe und Prüfung auf vier physischen Tablets stehen aus. Die historischen Importentwürfe wurden im Staging während dieser Prüfung nicht bearbeitet.
