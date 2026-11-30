@@ -1,7 +1,7 @@
 export type MailKind = "confirmation" | "pickup";
 export type MailMode = "preview" | "test" | "smtp";
 export type MailStatus = "preview" | "queued" | "processing" | "handed" | "failed" | "unknown" | "held";
-export type MailContent = { subject: string; text: string; html: string; sender: string };
+export type MailContent = { subject: string; text: string; html: string; sender: string; replyTo?: string; messageId?: string };
 export type MailHistory = { action: string; at: string; actor?: string; reason?: string | null; number?: number; providerId?: string };
 export type MailView = {
   id: string; kind: MailKind; mode: MailMode; status: MailStatus; recipient: string; original: boolean;

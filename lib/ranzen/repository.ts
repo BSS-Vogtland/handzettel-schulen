@@ -4,7 +4,8 @@ import { catalogSchema, RanzenError, type Catalog, type CatalogRecord, type Draf
 
 type OrderRpc = "ranzen_order_lookup" | "ranzen_order_list" | "ranzen_order_create"
   | "ranzen_order_search" | "ranzen_order_history" | "ranzen_order_apply" | "ranzen_order_apply_with_mail"
-  | "ranzen_mail_list" | "ranzen_mail_command" | "ranzen_mail_claim" | "ranzen_mail_prepare" | "ranzen_mail_finish";
+  | "ranzen_mail_list" | "ranzen_mail_command" | "ranzen_mail_claim" | "ranzen_mail_claim_acceptance"
+  | "ranzen_mail_prepare" | "ranzen_mail_finish";
 
 export type ImageRecord = { id: string; content_type: string; content_base64: string; created_by: string };
 export interface RanzenRepository {

@@ -1,9 +1,17 @@
 const stagingOrigin = "https://wkyhbghuzhhsnpnyqmml.supabase.co";
+export const smtpAcceptanceRecipient = "kontakt@bss-vogtland.de";
+
+export function smtpAcceptanceOrder(env: NodeJS.ProcessEnv) {
+  const id = env.RANZEN_SMTP_TEST_ORDER;
+  return env.RANZEN_HOSTED_TEST === "1" && env.VERCEL_ENV === "preview" &&
+    env.VERCEL_GIT_COMMIT_REF === "preview/ranzenmesse-hosted" && env.RANZEN_MAIL_MODE === "smtp" &&
+    id && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id) ? id : null;
+}
 
 export function validateHostedRanzenTest(env: NodeJS.ProcessEnv) {
   if (env.VERCEL_ENV !== "preview" && env.RANZEN_HOSTED_TEST !== "1") return;
   if (env.VERCEL_ENV !== "preview" || env.RANZEN_HOSTED_TEST !== "1" ||
-    env.RANZEN_LOCAL_PREVIEW === "1" || env.RANZEN_MAIL_MODE !== "preview" ||
+    env.RANZEN_LOCAL_PREVIEW === "1" || (env.RANZEN_MAIL_MODE !== "preview" && !smtpAcceptanceOrder(env)) ||
     env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") !== stagingOrigin ||
     (env.SUPABASE_URL && env.SUPABASE_URL.replace(/\/$/, "") !== stagingOrigin) ||
     !env.NEXT_PUBLIC_SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY ||

@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     await authorizeRanzen();
     const { store, order } = await readOrder(orderId.parse(request.nextUrl.searchParams.get("id")));
     const messages = await listRanzenMail(store, order);
-    return json({ messages, mode: ranzenMailMode(), eligible: !!order.paidAt && orderProgress(order.lines).pickupReady });
+    return json({ messages, mode: ranzenMailMode(order), eligible: !!order.paidAt && orderProgress(order.lines).pickupReady });
   } catch (error) { return failure(error); }
 }
 
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     const { store, order } = await readOrder(input.orderId);
     const outcome = await store.orderRpc("ranzen_mail_command", {
       p_order_id: order.id, p_kind: input.kind, p_command: input.command, p_id: input.eventId,
-      p_action_id: input.actionId, p_actor: actor, p_reason: input.reason, p_mode: ranzenMailMode(),
+      p_action_id: input.actionId, p_actor: actor, p_reason: input.reason, p_mode: ranzenMailMode(order),
     });
     if (outcome === "missing") throw new RanzenError("Auftrag oder Nachricht nicht gefunden.", 404);
     if (outcome !== "ok") throw new RanzenError("Die Aktion passt nicht zum aktuellen Auftrags- oder Versandstand. Bitte erneut prüfen.", 409);

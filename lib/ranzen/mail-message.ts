@@ -9,10 +9,10 @@ const escape = (value: string) => value.replace(/[&<>"']/g, character => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[character]!);
 
-export function renderRanzenMail(order: StoredOrder, kind: MailKind, sender: string): MailContent {
+export function renderRanzenMail(order: StoredOrder, kind: MailKind, sender: string, acceptanceTest = false): MailContent {
   const seller = SELLER_DETAILS;
   const title = kind === "confirmation" ? "Deine Bestellbestätigung" : "Deine Ranzenbestellung liegt bereit";
-  const subject = `${title} · ${order.number}`;
+  const subject = `${acceptanceTest ? "[RANZENMESSE TEST] " : ""}${title} · ${order.number}`;
   const blocks: string[] = [`Hallo ${order.customer.name},`];
   const items = (select: (line: StoredOrder["lines"][number]) => number) => order.lines.flatMap(line => {
     const count = select(line);
@@ -39,6 +39,7 @@ export function renderRanzenMail(order: StoredOrder, kind: MailKind, sender: str
 
   blocks.push(`Hast du Fragen? Schreib uns an ${seller.email} oder ruf uns unter ${seller.phone} an.`,
     `Viele Grüße\nDein Team von ${seller.legalName}`);
+  if (acceptanceTest) blocks.unshift("Funktionstest der Ranzenmesse. Dieser Auftrag und alle Buchungen sind synthetische Testdaten.");
   const text = [subject, ...blocks].join("\n\n");
   const paragraphs = blocks.map(block => `<p style="margin:0 0 16px">${escape(block).replaceAll("\n", "<br>")}</p>`).join("");
   const html = `<!doctype html><html lang="de"><meta charset="utf-8"><title>${escape(subject)}</title>

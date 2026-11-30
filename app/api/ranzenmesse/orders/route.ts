@@ -36,7 +36,7 @@ export async function PATCH(request: NextRequest) {
     if (!order || order.id !== orderId.toLowerCase()) throw new RanzenError("Auftrag nicht gefunden.", 404);
     const next = order.revision === revision ? transitionManagement(order, operation, actor, new Date().toISOString()) : null;
     const outcome = await store.orderRpc("ranzen_order_apply_with_mail", {
-      p_id: orderId, p_action_id: actionId, p_revision: revision, p_actor: actor, p_action: operation, p_next: next, p_mode: ranzenMailMode(),
+      p_id: orderId, p_action_id: actionId, p_revision: revision, p_actor: actor, p_action: operation, p_next: next, p_mode: ranzenMailMode(order),
     }) as { result: "missing" | "id_conflict" | "stale" | "ok"; order?: StoredOrder };
     if (outcome.result === "missing") throw new RanzenError("Auftrag nicht gefunden.", 404);
     if (outcome.result === "id_conflict") throw new RanzenError("Diese Aktions-ID wurde bereits mit anderen Angaben verwendet.", 409);
