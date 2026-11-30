@@ -43,6 +43,16 @@ async function createRepository(): Promise<RanzenRepository> {
       const sql = await readFile(path.join(process.cwd(), "supabase/migrations/20261130135618_ranzen_mail.sql"), "utf8");
       await db.transaction(tx => tx.exec(sql));
     }
+    const acceptance = await db.query<{ name: string | null }>("select to_regclass('public.school_ranzen_smtp_acceptance')::text as name");
+    if (!acceptance.rows[0].name) {
+      const sql = await readFile(path.join(process.cwd(), "supabase/migrations/20261130161557_ranzen_smtp_acceptance.sql"), "utf8");
+      await db.transaction(tx => tx.exec(sql));
+    }
+    const ordering = await db.query<{ name: string | null }>("select to_regprocedure('public.ranzen_mail_pickup_unblocked(uuid,text)')::text as name");
+    if (!ordering.rows[0].name) {
+      const sql = await readFile(path.join(process.cwd(), "supabase/migrations/20261130180836_ranzen_mail_ordering.sql"), "utf8");
+      await db.transaction(tx => tx.exec(sql));
+    }
     await db.exec("grant usage on schema public to service_role; set role service_role;");
     return new LocalRanzenRepository(db);
   }

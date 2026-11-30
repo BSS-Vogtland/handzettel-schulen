@@ -6,7 +6,7 @@ import { connect, seed } from "./ranzen-orders-fixture.mjs";
 import { previewSettings, safeEnvironment } from "./ranzen-preview.mjs";
 
 const phase = process.argv[2] ?? "preview";
-if (!["preview", "enqueue", "process"].includes(phase)) throw Error("Unbekannte Testphase.");
+if (!["preview", "enqueue", "process", "sequence"].includes(phase)) throw Error("Unbekannte Testphase.");
 const base = `http://127.0.0.1:${phase === "preview" ? 4337 : 4338}`;
 const orders = "/api/ranzenmesse/orders";
 const mail = orders + "/mail";
@@ -51,7 +51,7 @@ try {
   }
   async function setup() {
     const current = await api("/api/admin/ranzen/catalog");
-    if (phase === "enqueue" && current.data.products.length === 0)
+    if (["enqueue", "sequence"].includes(phase) && current.data.products.length === 0)
       await api("/api/admin/ranzen/import", { revision: current.revision, preview: false, bundled: true });
     const { products } = await seed(base);
     const { data: catalog } = await api("/api/admin/ranzen/catalog");
@@ -202,6 +202,51 @@ try {
     expect((await messages(pending.partial.id)).find(item => item.original).status).toBe("handed");
     expect((await messages(pending.partial.id)).find(item => !item.original).status).toBe("held");
     console.log(JSON.stringify({ restartVerified: true, attempts: { handed: 1, failedThenHanded: 2, unknown: 1, held: 0 }, externalMail: false }));
+  }
+
+  if (phase === "sequence") {
+    const create = await setup();
+    async function queueBoth(label, prefix) {
+      let order = await create(label, 1, 0, prefix);
+      order = await quantities(order, "ready", 1);
+      order = await patch(order, { kind: "payment", reference: "" });
+      await command(order, "notify");
+      return order;
+    }
+    async function pair(order) {
+      const all = await messages(order.id);
+      return {
+        confirmation: all.find(message => message.kind === "confirmation"),
+        pickup: all.find(message => message.kind === "pickup"),
+      };
+    }
+    async function worker() {
+      const result = await processQueue();
+      expect(result.mode).toBe("test");
+      expect(result.outcomes).not.toContain("deferred");
+    }
+    const ordinary = await queueBoth("Mail Reihenfolge", "ranzen");
+    const failed = await queueBoth("Mail Reihenfolge Ablehnung", "ranzen-fail");
+    const unknown = await queueBoth("Mail Reihenfolge Unklar", "ranzen-unknown");
+    await Promise.all([worker(), worker()]);
+    await worker();
+    const good = await pair(ordinary);
+    expect(good.confirmation).toMatchObject({ status: "handed", attempts: 1 });
+    expect(good.pickup).toMatchObject({ status: "handed", attempts: 1 });
+    const handed = good.confirmation.history.find(entry => entry.action === "handed");
+    expect(Date.parse(good.pickup.last_attempt_at)).toBeGreaterThanOrEqual(Date.parse(handed.at));
+    const rejected = await pair(failed);
+    const ambiguous = await pair(unknown);
+    expect(rejected.confirmation).toMatchObject({ status: "failed", attempts: 1 });
+    expect(ambiguous.confirmation).toMatchObject({ status: "unknown", attempts: 1 });
+    for (const item of [rejected, ambiguous]) expect(item.pickup).toMatchObject({ status: "queued", attempts: 0 });
+    await command(failed, "retry", rejected.confirmation, "TEST eindeutige Ablehnung");
+    await command(unknown, "resolveHanded", ambiguous.confirmation, "TEST bestätigte Annahme");
+    await worker();
+    await worker();
+    expect((await pair(failed)).confirmation).toMatchObject({ status: "handed", attempts: 2 });
+    for (const item of [await pair(failed), await pair(unknown)]) expect(item.pickup.attempts).toBe(1);
+    console.log(JSON.stringify({ sequenceVerified: [ordinary.number, failed.number, unknown.number], externalMail: false }));
   }
 } finally {
   await browser.close();
