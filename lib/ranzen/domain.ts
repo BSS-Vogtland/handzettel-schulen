@@ -6,7 +6,8 @@ export const RANZEN_WORKSPACE_KEY = "handzettel_ranzen_workspace_v1";
 const id = z.uuid();
 const text = z.string().trim().max(160);
 export const brandSchema = z.object({ id, name: text.min(1), active: z.boolean() }).strict();
-export const modelSchema = z.object({ id, brandId: id, name: text.min(1), active: z.boolean() }).strict();
+const setContentsSchema = z.array(z.string().trim().min(1).max(200)).max(30);
+export const modelSchema = z.object({ id, brandId: id, name: text.min(1), active: z.boolean(), setTemplate: setContentsSchema.optional() }).strict();
 export const sourceSchema = z.object({
   key: z.string().max(300),
   location: z.string().max(300),
@@ -27,7 +28,7 @@ export const productSchema = z.object({
   description: z.string().trim().max(4000),
   imageUrl: z.string().trim().max(2000),
   priceCents: z.number().int().positive().max(100000000).nullable(),
-  contents: z.array(z.string().trim().min(1).max(200)).max(30),
+  contents: setContentsSchema,
   contentsConfirmed: z.boolean(),
   availabilityConfirmed: z.boolean(),
   sourceReviewed: z.boolean(),
@@ -153,7 +154,10 @@ export function blankProduct(brandId: string, kind: "set" | "accessory" = "set")
 const productInputSchema = productSchema.omit({ source: true, priceCents: true }).extend({ priceEuro: z.string().max(30) }).strict();
 export const mutationSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("brand"), value: brandSchema }).strict(),
-  z.object({ kind: z.literal("model"), value: modelSchema }).strict(),
+  z.object({ kind: z.literal("model"), value: modelSchema, newBrand: brandSchema.optional() }).strict(),
+  z.object({ kind: z.literal("duplicateModel"), id, newId: id, name: text.min(1) }).strict(),
+  z.object({ kind: z.literal("applyTemplate"), modelId: id, designIds: z.array(id).min(1).max(5000), confirmed: z.literal(true) }).strict(),
+  z.object({ kind: z.literal("modelAccessory"), modelId: id, accessoryId: id, allDesigns: z.boolean(), designIds: z.array(id).max(1000), deactivate: z.boolean() }).strict(),
   z.object({ kind: z.literal("product"), value: productInputSchema }).strict(),
   z.object({ kind: z.literal("duplicate"), id }).strict(),
   z.object({ kind: z.literal("active"), entity: z.enum(["brand", "model", "product"]), id, active: z.boolean() }).strict(),
@@ -168,7 +172,44 @@ export function changeCatalog(old: Catalog, input: unknown): { catalog: Catalog;
     changedId = value.id;
   };
   if (op.kind === "brand") replace(c.brands, op.value);
-  if (op.kind === "model") replace(c.models, op.value);
+  if (op.kind === "model") {
+    const previous = c.models.find(model => model.id === op.value.id);
+    if (op.newBrand) {
+      if (previous || op.newBrand.id !== op.value.brandId || c.brands.some(brand => brand.id === op.newBrand!.id))
+        throw new RanzenError("Eine neue Marke kann nur zusammen mit einem neuen Modell angelegt werden.");
+      replace(c.brands, op.newBrand);
+    }
+    replace(c.models, { ...previous, ...op.value });
+  }
+  if (op.kind === "duplicateModel") {
+    const previous = c.models.find(model => model.id === op.id);
+    if (!previous) throw new RanzenError("Modell nicht gefunden.", 404);
+    if (c.models.some(model => model.id === op.newId)) throw new RanzenError("Modell-ID ist bereits vergeben.", 409);
+    replace(c.models, { ...previous, id: op.newId, name: op.name, active: false });
+  }
+  if (op.kind === "applyTemplate" || op.kind === "modelAccessory") {
+    const model = c.models.find(item => item.id === op.modelId);
+    if (!model) throw new RanzenError("Modell nicht gefunden.", 404);
+    const designIds = new Set(c.products.filter(p => p.kind === "set" && p.modelId === model.id).map(p => p.id));
+    if (new Set(op.designIds).size !== op.designIds.length || op.designIds.some(id => !designIds.has(id)))
+      throw new RanzenError("Die Auswahl enthält ungültige Designs für dieses Modell.");
+    if (op.kind === "applyTemplate") {
+      if (!model.setTemplate?.length) throw new RanzenError("Dieses Modell hat keine Setvorlage.");
+      const selected = new Set(op.designIds);
+      for (const product of c.products) if (selected.has(product.id)) product.contents = [...model.setTemplate];
+      changedId = model.id;
+    } else {
+      const accessory = c.products.find(p => p.kind === "accessory" && p.id === op.accessoryId);
+      if (!accessory) throw new RanzenError("Zubehör nicht gefunden.", 404);
+      if (op.allDesigns && op.designIds.length) throw new RanzenError("Alle Designs oder einzelne Designs auswählen.");
+      accessory.compatibleModelIds = accessory.compatibleModelIds.filter(id => id !== model.id);
+      accessory.compatibleVariantIds = accessory.compatibleVariantIds.filter(id => !designIds.has(id));
+      if (op.allDesigns) accessory.compatibleModelIds.push(model.id);
+      else accessory.compatibleVariantIds.push(...op.designIds);
+      if (op.deactivate) accessory.active = false;
+      changedId = accessory.id;
+    }
+  }
   if (op.kind === "product") {
     const previous = c.products.find(p => p.id === op.value.id);
     const { priceEuro, ...value } = op.value;
@@ -197,7 +238,9 @@ export function publicCatalog(catalog: Catalog): Catalog {
   return {
     ...catalog, excludedImports: [],
     brands: catalog.brands.filter(b => b.active && !excludedName(b.name)),
-    models: catalog.models.filter(m => m.active && !excludedName(m.name)),
+    models: catalog.models.filter(m => m.active && !excludedName(m.name) &&
+      catalog.brands.some(b => b.id === m.brandId && b.active && !excludedName(b.name)))
+      .map(({ id, brandId, name, active }) => ({ id, brandId, name, active })),
     products: catalog.products.filter(p => selectable(p, catalog)).map(p => ({ ...p, source: null, reviewNote: "" })),
   };
 }

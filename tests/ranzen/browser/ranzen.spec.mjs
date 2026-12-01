@@ -52,15 +52,17 @@ test("Verwaltung, Tablet-Auswahl, Wiederherstellung und vier getrennte Entwürfe
   await expect(page.getByRole("heading",{name:"Ranzensortiment verwalten"})).toBeVisible();
   const run=randomUUID().slice(0,8),brandName="TEST Marke "+run,modelName="TEST Modell "+run;
   await page.getByRole("button",{name:"Marken & Modelle",exact:true}).click();
+  await page.getByRole("button",{name:"Marken verwalten",exact:true}).click();
   await page.getByLabel("Markenname",{exact:true}).fill(brandName);
   await page.getByLabel("Marke aktiv",{exact:true}).check();
   await page.getByRole("button",{name:"Marke speichern",exact:true}).click();
   await expect(page.getByRole("status")).toContainText("Änderung gespeichert");
+  await page.getByRole("button",{name:"Neues Modell",exact:true}).click();
   await page.getByRole("combobox",{name:"Marke des Modells",exact:true}).selectOption({label:brandName});
   await page.getByLabel("Modellname",{exact:true}).fill(modelName);
   await page.getByLabel("Modell aktiv",{exact:true}).check();
   await page.getByRole("button",{name:"Modell speichern",exact:true}).click();
-  await expect(page.getByLabel("Modellname",{exact:true})).toHaveValue("");
+  await expect(page.getByRole("button",{name:"Zur Modellübersicht",exact:true})).toBeVisible();
   console.log("Browser: Marke und Modell angelegt");
   await page.getByRole("button",{name:"Artikel & Designs",exact:true}).click();
   await page.getByRole("button",{name:"Neues Ranzenset / Design",exact:true}).click();

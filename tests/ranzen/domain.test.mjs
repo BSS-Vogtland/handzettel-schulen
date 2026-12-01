@@ -29,6 +29,27 @@ test("Duplizieren erzeugt eigene ID, leere SKU und inaktives Design; SKU ist ein
   p.sku=" test-set "; assert.throws(()=>validateCatalog(copy.catalog),/Artikelnummer/);
   assert.equal(catalog.products.length,2);
 });
+test("Modellvorlage bleibt getrennt und Modellaktionen prüfen die Designzugehörigkeit", () => {
+  const { catalog, model, set, accessory } = fixture();
+  const otherModel = { ...model, id: randomUUID(), name: "TEST anderes Modell" };
+  const other = { ...set, id: randomUUID(), modelId: otherModel.id, sku: "TEST-OTHER" };
+  catalog.models.push(otherModel);
+  catalog.products.push(other);
+  const withTemplate = changeCatalog(catalog, { kind: "model", value: { ...model, setTemplate: ["Neue Vorlage"] } }).catalog;
+  assert.deepEqual(withTemplate.products[0].contents, set.contents);
+  const apply = { kind: "applyTemplate", modelId: model.id, designIds: [set.id], confirmed: true };
+  assert.throws(() => changeCatalog(withTemplate, { ...apply, confirmed: false }));
+  assert.throws(() => changeCatalog(withTemplate, { ...apply, designIds: [set.id, other.id] }), /ungültige Designs/);
+  const result = changeCatalog(withTemplate, apply).catalog;
+  assert.deepEqual(result.products[0].contents, ["Neue Vorlage"]);
+  assert.deepEqual(result.products[2].contents, other.contents);
+  const assignment = { kind: "modelAccessory", modelId: model.id, accessoryId: accessory.id, allDesigns: false, designIds: [other.id], deactivate: false };
+  assert.throws(() => changeCatalog(result, assignment), /ungültige Designs/);
+  assert.throws(() => changeCatalog(result, { ...assignment, designIds: [] }), /Zubehör benötigt/);
+  const cleared = changeCatalog(result, { ...assignment, designIds: [], deactivate: true }).catalog.products[1];
+  assert.equal(cleared.active, false);
+  assert.deepEqual(cleared.compatibleModelIds, []);
+});
 test("Modell- und Designstatus sind getrennt; ausgeschlossene Sortimente sind nie auswählbar", () => {
   const { catalog,set,model }=fixture();
   const second={...structuredClone(set),id:randomUUID(),design:"Planeten",sku:"TEST-2"}; catalog.products.push(second);
